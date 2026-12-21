@@ -31,6 +31,11 @@ newoption {
 }
 
 newoption {
+	trigger = "with-property-tests",
+	description = "Enable building randomized property tests.",
+}
+
+newoption {
 	trigger = "with-tests",
 	description = "Enable building unit tests.",
 }
@@ -522,7 +527,7 @@ BGFX_CONFIG = userdefines()
 
 bgfxProject("", "StaticLib", BGFX_CONFIG)
 
-if _OPTIONS["with-tests"] then
+if _OPTIONS["with-tests"] or _OPTIONS["with-property-tests"] then
 	group "tests"
 	dofile "tests.lua"
 end

@@ -41,3 +41,9 @@ end
 if _OPTIONS["with-tests"] then
 	testProject("bgfx-test", "tests/*.cpp")
 end
+
+if _OPTIONS["with-property-tests"] then
+	testProject("bgfx-properties", "tests/properties/*.cpp")
+	defines { "CATCH_AMALGAMATED_CUSTOM_MAIN" }
+	files { path.join(BGFX_DIR, "tests/properties/*.h") }
+end
