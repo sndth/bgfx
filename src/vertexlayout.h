@@ -33,6 +33,9 @@ namespace bgfx
 	AttribType::Enum idToAttribType(uint16_t id);
 
 	///
+	uint16_t attribTypeToId(AttribType::Enum _attr);
+
+	///
 	uint16_t instanceDataToId(uint8_t _idx);
 
 	///

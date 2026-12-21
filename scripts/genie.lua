@@ -31,6 +31,11 @@ newoption {
 }
 
 newoption {
+	trigger = "with-tests",
+	description = "Enable building unit tests.",
+}
+
+newoption {
 	trigger = "with-tools",
 	description = "Enable building tools.",
 }
@@ -516,6 +521,11 @@ end
 BGFX_CONFIG = userdefines()
 
 bgfxProject("", "StaticLib", BGFX_CONFIG)
+
+if _OPTIONS["with-tests"] then
+	group "tests"
+	dofile "tests.lua"
+end
 
 if _OPTIONS["with-shared-lib"] then
 	group "libs"
