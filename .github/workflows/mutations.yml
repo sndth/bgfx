@@ -1,0 +1,99 @@
+name: Mutation tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, 'tests/**']
+    paths:
+      - '.github/workflows/mutations.yml'
+      - '.github/workflows/summary.py'
+      - 'scripts/genie.lua'
+      - 'scripts/tests.lua'
+      - 'src/topology.*'
+      - 'src/vertexlayout.*'
+      - 'include/bgfx/**'
+      - 'tests/*-test.cpp'
+      - 'tests/*.h'
+      - 'tests/mull.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mull:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: bgfx
+        shell: bash
+    env:
+      PROJECTS: .build/projects/gmake-linux-clang
+      TEST: .build/linux64_clang/bin/bgfx-testDebug
+      BOUNDS: -fsanitize=array-bounds -fsanitize-trap=array-bounds
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: bgfx
+      - uses: actions/checkout@v6
+        with:
+          repository: bkaradzic/bx
+          path: bx
+      - uses: actions/checkout@v6
+        with:
+          repository: bkaradzic/bimg
+          path: bimg
+
+      - name: Install LLVM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18
+
+      - name: Install Mull
+        run: |
+          release=https://github.com/mull-project/mull/releases/download/0.39.2
+          curl --retry 3 -fsSL "$release/Mull-0.39.2-ubuntu-amd64-24.04.deb" -o mull.deb
+          curl --retry 3 -fsSL "$release/Mull-18-0.39.2-LLVM-18.1.3-ubuntu-amd64-24.04.deb" \
+            -o plugin.deb
+          mull_sha256=a947949d8fe23764e3e202986b1b02378ca5100fb4dbce07788c289996f67b71
+          echo "$mull_sha256  mull.deb" | sha256sum -c -
+          plugin_sha256=f092d008f9bb3ad2b642d265ca8f5f3e115dd3b85d8c872ddd4a481a1bde5893
+          echo "$plugin_sha256  plugin.deb" | sha256sum -c -
+          sudo apt-get install -y ./mull.deb ./plugin.deb
+          mull-runner --version
+
+      - name: Generate projects and build bx
+        run: |
+          ../bx/tools/bin/linux/genie --with-tests --gcc=linux-clang gmake
+          make -R -j2 -C "$PROJECTS" config=debug64 CXX=clang++-18 bx CXXFLAGS="$BOUNDS"
+
+      - name: Run mutation tests
+        env:
+          MULL_CONFIG: ${{ github.workspace }}/bgfx/tests/mull.yml
+        run: |
+          # Mutants that skip initialization should not depend on stale stack contents.
+          make -R -j2 -C "$PROJECTS" config=debug64 CXX=clang++-18 bgfx-test \
+            CXXFLAGS="$BOUNDS -ftrivial-auto-var-init=pattern \
+              -grecord-command-line -fpass-plugin=/usr/lib/mull-ir-frontend-18"
+          "$TEST"
+          mkdir -p reports
+          mull-runner "$TEST" --no-cache --minimum-timeout 5000 --workers 4 \
+            --mutation-score-threshold 90 --reporters IDE --reporters Elements \
+            --report-dir reports 2>&1 | tee reports/mull.log
+          if grep -qi 'no mutants found' reports/mull.log; then exit 1; fi
+
+      - name: Summarize mutations
+        if: always() && hashFiles('bgfx/reports/*.json') != ''
+        run: python3 .github/workflows/summary.py mutations | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutations
+          path: bgfx/reports
+          if-no-files-found: error

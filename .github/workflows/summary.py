@@ -1,5 +1,7 @@
-"""Render Catch2 and LLVM results as GitHub job summaries."""
+"""Render Catch2, LLVM and Mull results as GitHub job summaries."""
 
+from collections import Counter
+import json
 import os
 from pathlib import Path
 import sys
@@ -36,7 +38,33 @@ def coverage():
             print("|", Path(columns[0]).name, "|", " | ".join(columns[3::3]), "|")
 
 
+def mutations():
+    report, = Path("reports").glob("*.json")
+    files = json.loads(report.read_text(encoding="utf-8"))["files"]
+    total = Counter()
+    print("### Mull · 90% minimum")
+    print("| Source | Killed | Survived | Timeout | Total | Score |")
+    print("|:-------|-------:|---------:|--------:|------:|------:|")
+
+    def row(name, counts):
+        size = sum(counts.values())
+        detected = counts["Killed"] + counts["Timeout"]
+        score = f"{detected / size:.2%}" if size else "—"
+        print(f"| {name} | {counts['Killed']} | {counts['Survived']} | "
+              f"{counts['Timeout']} | {size} | {score} |")
+
+    for path, data in sorted(files.items()):
+        counts = Counter(m["status"] for m in data["mutants"])
+        total.update(counts)
+        row(Path(path).name, counts)
+    row("TOTAL", total)
+
+
 if __name__ == "__main__":
-    tests(sys.argv[1])
-    if Path("coverage.txt").exists():
-        coverage()
+    job = sys.argv[1]
+    if job == "mutations":
+        mutations()
+    else:
+        tests(job)
+        if Path("coverage.txt").exists():
+            coverage()

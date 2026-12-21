@@ -67,3 +67,8 @@ The job summary shows the test counts and the arguments to replay that run.
 
 Clang runs both suites with ASan and UBSan. LLVM measures unit test coverage.
 Open `index.html` in the coverage artifact.
+
+[Mutation tests](../.github/workflows/mutations.yml) runs separately on
+relevant pushes to `master` and `tests/**`, or manually. Mull requires at
+least 90% on the two source files in [mull.yml](mull.yml). See `mull.log`
+in the mutations artifact for the surviving changes.
