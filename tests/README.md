@@ -58,3 +58,12 @@ and the seed to the property executable:
 
 Seeds must stay between 1 and 4294967295. Catch2's `--rng-seed` controls
 Catch2 itself. Use `--list-tests` to see case names.
+
+## CI
+
+[Unit tests](../.github/workflows/tests.yml) runs both suites on Linux,
+Windows and macOS. Each run picks one random starting seed for all platforms.
+The job summary shows the test counts and the arguments to replay that run.
+
+Clang runs both suites with ASan and UBSan. LLVM measures unit test coverage.
+Open `index.html` in the coverage artifact.
