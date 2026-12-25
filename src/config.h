@@ -193,6 +193,12 @@
 #	define BGFX_CONFIG_GL_USE_WGL 0
 #endif // BGFX_CONFIG_GL_USE_WGL
 
+// Collect GPU frame and profiler timings in OpenGL and OpenGL ES.
+// Set to 0 to avoid timer-query overhead when GPU timings are unnecessary.
+#ifndef BGFX_CONFIG_GL_TIMER_QUERY
+#	define BGFX_CONFIG_GL_TIMER_QUERY 1
+#endif // BGFX_CONFIG_GL_TIMER_QUERY
+
 /// Enable hardware video decoder.
 #ifndef BGFX_CONFIG_VIDEO
 #	define BGFX_CONFIG_VIDEO 1

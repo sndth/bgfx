@@ -123,6 +123,27 @@ jobs:
           "$PROPERTIES" --seed 4294967295 --iterations 1
           if "$PROPERTIES" --seed 4294967295 --iterations 2; then exit 1; fi
 
+      - name: Check OpenGL ES timer-query opt-out
+        if: matrix.job == 'gcc'
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl-dev libegl-mesa0 \
+            libgl1-mesa-dri libgles2 libx11-dev
+          make -R -j2 -C .build/projects/gmake-linux-gcc config=debug64 bgfx bimg bimg_decode \
+            CXXFLAGS="-DBGFX_CONFIG_RENDERER_OPENGLES=30 -DBGFX_CONFIG_MULTITHREADED=0 \
+              -DBGFX_CONFIG_GL_TIMER_QUERY=0"
+          bin=.build/linux64_gcc/bin
+          g++ -std=c++20 -Iinclude -I3rdparty/khronos tests/integration/gl-timer-query.cpp \
+            -L"$bin" -lbgfxDebug -lbimg_decodeDebug -lbimgDebug -lbxDebug -lEGL -pthread -ldl \
+            -o "$bin/bgfx-gl-timer-query-test"
+          if ! "$bin/bgfx-gl-timer-query-test" disabled >gl-timer-query.log 2>&1; then
+            cat gl-timer-query.log
+            exit 1
+          fi
+
       - name: Run tests with LLVM coverage
         if: matrix.job == 'coverage'
         run: |
