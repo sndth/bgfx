@@ -1,0 +1,158 @@
+name: Unit tests
+
+on:
+  push:
+    branches: [master, bregfx, 'tests/**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    outputs:
+      value: ${{ steps.pick.outputs.value }}
+    steps:
+      - id: pick
+        name: Pick a shared range of 1024 nonzero uint32 seeds
+        run: echo "value=$(shuf -i 1-4294966272 -n 1)" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: seed
+    name: ${{ matrix.job }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: gcc,        os: ubuntu-24.04, bin: linux64_gcc,   suffix: Release }
+          - { job: msvc,       os: windows-2022, bin: win64_vs2022,  suffix: Debug.exe }
+          - { job: macos,      os: macos-15-intel, bin: osx-x64,   suffix: Debug }
+          - { job: coverage,   os: ubuntu-24.04, bin: linux64_clang, suffix: Debug }
+          - { job: sanitizers, os: ubuntu-24.04, bin: linux64_clang, suffix: Debug }
+    defaults:
+      run:
+        working-directory: bgfx
+        shell: bash
+    env:
+      PROJECTS: .build/projects/gmake-linux-clang
+      TEST: .build/${{ matrix.bin }}/bin/bgfx-test${{ matrix.suffix }}
+      PROPERTIES: .build/${{ matrix.bin }}/bin/bgfx-properties${{ matrix.suffix }}
+      SEED: ${{ needs.seed.outputs.value }}
+      PYTHONUTF8: 1
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: bgfx
+      - uses: actions/checkout@v6
+        with:
+          repository: bkaradzic/bx
+          path: bx
+      - uses: actions/checkout@v6
+        with:
+          repository: bkaradzic/bimg
+          path: bimg
+
+      - name: Build with GCC
+        if: matrix.job == 'gcc'
+        run: |
+          ../bx/tools/bin/linux/genie --with-tests --with-property-tests --gcc=linux-gcc gmake
+          make -R -j2 -C .build/projects/gmake-linux-gcc config=release64 bgfx-test bgfx-properties
+
+      # bx ships an arm64-only GENie binary for macOS.
+      - uses: actions/checkout@v6
+        if: matrix.job == 'macos'
+        with:
+          repository: bkaradzic/GENie
+          ref: f7055e309a5c2bc28d7abd35960e14b9864fc5ea
+          path: genie
+      - name: Build with Apple Clang
+        if: matrix.job == 'macos'
+        run: |
+          make -j3 -C ../genie
+          ../genie/bin/darwin/genie --with-tests --with-property-tests \
+            --with-macos=13.0 --gcc=osx-x64 gmake
+          make -j3 -C .build/projects/gmake-osx-x64 config=debug bgfx-test bgfx-properties
+
+      - uses: microsoft/setup-msbuild@v2
+        if: matrix.job == 'msvc'
+      - name: Build with MSVC
+        if: matrix.job == 'msvc'
+        shell: cmd
+        run: |
+          ..\bx\tools\bin\windows\genie.exe --with-tests --with-property-tests vs2022 || exit /b 1
+          for %%p in (bgfx-test bgfx-properties) do (
+            msbuild .build\projects\vs2022\%%p.vcxproj /m /v:minimal ^
+              /p:Configuration=Debug /p:Platform=x64 || exit /b 1
+          )
+
+      - name: Install LLVM
+        if: matrix.job == 'coverage' || matrix.job == 'sanitizers'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 llvm-18 libclang-rt-18-dev
+
+      - name: Build with ASan and UBSan
+        if: matrix.job == 'sanitizers'
+        run: |
+          ../bx/tools/bin/linux/genie --with-tests --with-property-tests --gcc=linux-clang gmake
+          make -R -j2 -C "$PROJECTS" config=debug64 CXX=clang++-18 bgfx-test bgfx-properties \
+            CXXFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all \
+              -fno-omit-frame-pointer" \
+            LDFLAGS="-fsanitize=address,undefined"
+
+      - name: Run unit and property tests
+        if: matrix.job != 'coverage'
+        run: |
+          "$TEST" --reporter console --reporter xml::out=unit.xml
+          echo "Property inputs: --seed $SEED --iterations 1024"
+          "$PROPERTIES" --seed "$SEED" --iterations 1024 \
+            --reporter console --reporter xml::out=properties.xml
+
+      - name: Check seed range boundaries
+        if: matrix.job == 'gcc'
+        run: |
+          "$PROPERTIES" --seed 4294967295 --iterations 1
+          if "$PROPERTIES" --seed 4294967295 --iterations 2; then exit 1; fi
+
+      - name: Run tests with LLVM coverage
+        if: matrix.job == 'coverage'
+        run: |
+          ../bx/tools/bin/linux/genie --with-tests --gcc=linux-clang gmake
+          make -R -j2 -C "$PROJECTS" config=debug64 CXX=clang++-18 bx
+          make -R -j2 -C "$PROJECTS" config=debug64 CXX=clang++-18 bgfx-test \
+            CXXFLAGS="-fprofile-instr-generate -fcoverage-mapping -fcoverage-mcdc" \
+            LDFLAGS=-fprofile-instr-generate
+          LLVM_PROFILE_FILE="tests-%m.profraw" "$TEST" \
+            --reporter console --reporter xml::out=unit.xml
+          llvm-profdata-18 merge -sparse tests-*.profraw -o tests.profdata
+          llvm-cov-18 report "$TEST" -instr-profile=tests.profdata \
+            -show-instantiation-summary -show-mcdc-summary \
+            src/vertexlayout.cpp src/topology.cpp | tee coverage.txt
+          llvm-cov-18 report "$TEST" -instr-profile=tests.profdata \
+            -show-functions -show-mcdc-summary src/vertexlayout.cpp src/topology.cpp
+          llvm-cov-18 show "$TEST" -instr-profile=tests.profdata -format=html \
+            -show-mcdc -show-mcdc-summary \
+            -show-branches=count -show-expansions -show-line-counts-or-regions \
+            -output-dir=reports src/vertexlayout.cpp src/topology.cpp
+
+      - name: Summarize tests
+        if: always() && hashFiles('bgfx/unit.xml') != ''
+        run: |
+          ${{ runner.os == 'Windows' && 'python' || 'python3' }} .github/workflows/summary.py \
+            "${{ matrix.job }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.job == 'coverage'
+        with:
+          name: coverage
+          path: bgfx/reports
+          if-no-files-found: error

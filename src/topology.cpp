@@ -78,9 +78,12 @@ namespace bgfx
 			const IndexT* tri = &_indices[ii];
 			IndexT i0 = tri[0], i1 = tri[1], i2 = tri[2];
 
+			// Swapping equal indices leaves their values unchanged.
+			// mull-off: cxx_gt_to_ge
 			if (i0 > i1) { bx::swap(i0, i1); }
 			if (i1 > i2) { bx::swap(i1, i2); }
 			if (i0 > i1) { bx::swap(i0, i1); }
+			// mull-on
 
 			[[maybe_unused]] const bool distinct = i0 < i1 && i1 < i2;
 			BX_ASSERT(distinct, "Triangle has repeated indices.");
@@ -101,6 +104,8 @@ namespace bgfx
 		if (NULL == _dst)
 		{
 			SortT last = sorted[0];
+			// The loop initializer overwrites Clang's pattern store.
+			// mull-ignore-next: cxx_init_const
 			for (uint32_t ii = 1; ii < _numIndices; ++ii)
 			{
 				if (last != sorted[ii])
@@ -124,6 +129,7 @@ namespace bgfx
 				dst += 2;
 			}
 
+			// mull-ignore-next: cxx_init_const
 			for (uint32_t ii = 1; ii < _numIndices && dst < end; ++ii)
 			{
 				if (last != sorted[ii])
@@ -184,6 +190,7 @@ namespace bgfx
 
 		IndexT i0 = _indices[0];
 
+		// mull-ignore-next: cxx_init_const
 		for (uint32_t ii = 1; ii < _numIndices && dst < end; ++ii)
 		{
 			IndexT i1 = _indices[ii];

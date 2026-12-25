@@ -1,0 +1,4 @@
+includePaths:
+  - '(^|/)src/(topology|vertexlayout)\.cpp$'
+mutators:
+  - cxx_all
