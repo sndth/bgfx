@@ -173,7 +173,7 @@ namespace bgfx
 
 	const char* getAttribNameShort(Attrib::Enum _attr)
 	{
-		return s_attrName[_attr*2+0];
+		return s_attrName[_attr*2];
 	}
 
 	const char* getAttribName(Attrib::Enum _attr)
@@ -361,7 +361,7 @@ namespace bgfx
 			uint16_t offset;
 			total += bx::read(_reader, offset, _err);
 
-			uint16_t attribId = 0;
+			uint16_t attribId;
 			total += bx::read(_reader, attribId, _err);
 
 			uint8_t num;
@@ -580,20 +580,20 @@ namespace bgfx
 				{
 					switch (num)
 					{
-					default: *_output++ = (float(*packed++) - 128.0f)*1.0f/127.0f; [[fallthrough]];
-					case 3:  *_output++ = (float(*packed++) - 128.0f)*1.0f/127.0f; [[fallthrough]];
-					case 2:  *_output++ = (float(*packed++) - 128.0f)*1.0f/127.0f; [[fallthrough]];
-					case 1:  *_output++ = (float(*packed++) - 128.0f)*1.0f/127.0f;
+					default: *_output++ = (float(*packed++) - 128.0f)/127.0f; [[fallthrough]];
+					case 3:  *_output++ = (float(*packed++) - 128.0f)/127.0f; [[fallthrough]];
+					case 2:  *_output++ = (float(*packed++) - 128.0f)/127.0f; [[fallthrough]];
+					case 1:  *_output++ = (float(*packed++) - 128.0f)/127.0f;
 					}
 				}
 				else
 				{
 					switch (num)
 					{
-					default: *_output++ = float(*packed++)*1.0f/255.0f; [[fallthrough]];
-					case 3:  *_output++ = float(*packed++)*1.0f/255.0f; [[fallthrough]];
-					case 2:  *_output++ = float(*packed++)*1.0f/255.0f; [[fallthrough]];
-					case 1:  *_output++ = float(*packed++)*1.0f/255.0f;
+					default: *_output++ = float(*packed++)/255.0f; [[fallthrough]];
+					case 3:  *_output++ = float(*packed++)/255.0f; [[fallthrough]];
+					case 2:  *_output++ = float(*packed++)/255.0f; [[fallthrough]];
+					case 1:  *_output++ = float(*packed++)/255.0f;
 					}
 				}
 			}
@@ -607,9 +607,15 @@ namespace bgfx
 					switch (num)
 					{
 					default: [[fallthrough]];
-					case 3: *_output++ = (float(packed & 0x3ff) - 512.0f)*1.0f/511.0f; packed >>= 10; [[fallthrough]];
-					case 2: *_output++ = (float(packed & 0x3ff) - 512.0f)*1.0f/511.0f; packed >>= 10; [[fallthrough]];
-					case 1: *_output++ = (float(packed & 0x3ff) - 512.0f)*1.0f/511.0f;
+					case 3:
+						*_output++ = (float(packed & 0x3ff) - 512.0f)/511.0f;
+						packed >>= 10;
+						[[fallthrough]];
+					case 2:
+						*_output++ = (float(packed & 0x3ff) - 512.0f)/511.0f;
+						packed >>= 10;
+						[[fallthrough]];
+					case 1: *_output++ = (float(packed & 0x3ff) - 512.0f)/511.0f;
 					}
 				}
 				else
@@ -617,9 +623,15 @@ namespace bgfx
 					switch (num)
 					{
 					default: [[fallthrough]];
-					case 3: *_output++ = float(packed & 0x3ff)*1.0f/1023.0f; packed >>= 10; [[fallthrough]];
-					case 2: *_output++ = float(packed & 0x3ff)*1.0f/1023.0f; packed >>= 10; [[fallthrough]];
-					case 1: *_output++ = float(packed & 0x3ff)*1.0f/1023.0f;
+					case 3:
+						*_output++ = float(packed & 0x3ff)/1023.0f;
+						packed >>= 10;
+						[[fallthrough]];
+					case 2:
+						*_output++ = float(packed & 0x3ff)/1023.0f;
+						packed >>= 10;
+						[[fallthrough]];
+					case 1: *_output++ = float(packed & 0x3ff)/1023.0f;
 					}
 				}
 			}
@@ -632,20 +644,20 @@ namespace bgfx
 				{
 					switch (num)
 					{
-					default: *_output++ = float(*packed++)*1.0f/32767.0f; [[fallthrough]];
-					case 3:  *_output++ = float(*packed++)*1.0f/32767.0f; [[fallthrough]];
-					case 2:  *_output++ = float(*packed++)*1.0f/32767.0f; [[fallthrough]];
-					case 1:  *_output++ = float(*packed++)*1.0f/32767.0f;
+					default: *_output++ = float(*packed++)/32767.0f; [[fallthrough]];
+					case 3:  *_output++ = float(*packed++)/32767.0f; [[fallthrough]];
+					case 2:  *_output++ = float(*packed++)/32767.0f; [[fallthrough]];
+					case 1:  *_output++ = float(*packed++)/32767.0f;
 					}
 				}
 				else
 				{
 					switch (num)
 					{
-					default: *_output++ = (float(*packed++) + 32768.0f)*1.0f/65535.0f; [[fallthrough]];
-					case 3:  *_output++ = (float(*packed++) + 32768.0f)*1.0f/65535.0f; [[fallthrough]];
-					case 2:  *_output++ = (float(*packed++) + 32768.0f)*1.0f/65535.0f; [[fallthrough]];
-					case 1:  *_output++ = (float(*packed++) + 32768.0f)*1.0f/65535.0f;
+					default: *_output++ = (float(*packed++) + 32768.0f)/65535.0f; [[fallthrough]];
+					case 3:  *_output++ = (float(*packed++) + 32768.0f)/65535.0f; [[fallthrough]];
+					case 2:  *_output++ = (float(*packed++) + 32768.0f)/65535.0f; [[fallthrough]];
+					case 1:  *_output++ = (float(*packed++) + 32768.0f)/65535.0f;
 					}
 				}
 			}
@@ -741,22 +753,23 @@ namespace bgfx
 			}
 		}
 
-		if (0 < numOps)
+		if (0 == numOps)
 		{
-			float unpacked[4];
+			return;
+		}
 
-			for (uint32_t ii = 0; ii < _num; ++ii)
+		float unpacked[4];
+		for (uint32_t ii = 0; ii < _num; ++ii)
+		{
+			for (uint32_t jj = 0; jj < numOps; ++jj)
 			{
-				for (uint32_t jj = 0; jj < numOps; ++jj)
-				{
-					const ConvertOp& cop = convertOp[jj];
-					vertexUnpack(unpacked, cop.attr, _srcLayout, src);
-					vertexPack(unpacked, true, cop.attr, _destLayout, dest);
-				}
-
-				src  += srcStride;
-				dest += destStride;
+				const ConvertOp& cop = convertOp[jj];
+				vertexUnpack(unpacked, cop.attr, _srcLayout, src);
+				vertexPack(unpacked, true, cop.attr, _destLayout, dest);
 			}
+
+			src  += srcStride;
+			dest += destStride;
 		}
 	}
 

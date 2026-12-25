@@ -9,6 +9,15 @@
 #include "test.h"
 #include "topology.h"
 
+#if BX_CONFIG_DEBUG && BX_PLATFORM_LINUX && BX_CPU_X86
+#	include <csignal>
+#	include <cstdlib>
+#	include <sys/wait.h>
+#	include <unistd.h>
+
+extern "C" int __llvm_profile_write_file() __attribute__((weak));
+#endif
+
 namespace
 {
 	struct ScratchAllocator
@@ -45,6 +54,22 @@ namespace
 
 		REQUIRE(0 == dst[NumDst]);
 	}
+
+#if BX_CONFIG_DEBUG && BX_PLATFORM_LINUX && BX_CPU_X86
+	uint32_t s_topologyAssertions = 0;
+	volatile std::sig_atomic_t s_topologyBreakpoint = 0;
+
+	bool recordTopologyAssertion(const bx::Location&, uint32_t, const char*, va_list)
+	{
+		// Request a breakpoint only for the second assertion.
+		return 2 == ++s_topologyAssertions;
+	}
+
+	void recordTopologyBreakpoint(int)
+	{
+		s_topologyBreakpoint = 1;
+	}
+#endif
 } // namespace
 
 TEMPLATE_TEST_CASE("topologyConvert: winding", "", uint16_t, uint32_t)
@@ -130,6 +155,44 @@ TEMPLATE_TEST_CASE("topologyConvert: shared edge", "", uint16_t, uint32_t)
 
 	REQUIRE_THAT(edges, Catch::Matchers::UnorderedRangeEquals(expected) );
 }
+
+#if BX_CONFIG_DEBUG && BX_PLATFORM_LINUX && BX_CPU_X86
+TEMPLATE_TEST_CASE("topologyConvert: assert on repeated indices", "", uint16_t, uint32_t)
+{
+	using namespace bgfx;
+	using IndexT = TestType;
+
+	// bx only allows setting its assertion handler once per process.
+	const pid_t child = fork();
+	REQUIRE(child >= 0);
+	if (0 == child)
+	{
+		if (SIG_ERR == std::signal(SIGTRAP, recordTopologyBreakpoint) )
+		{
+			_exit(EXIT_FAILURE);
+		}
+
+		bx::setAssertHandler(recordTopologyAssertion);
+		const IndexT src[] = { 0, 0, 1, 0, 1, 1 };
+		const bool index32 = 4 == sizeof(IndexT);
+		topologyConvert(TopologyConvert::TriListToLineList, NULL, 0, src, BX_COUNTOF(src), index32
+			, bx::getDefaultAllocatorBlk() );
+
+		// Flush child coverage explicitly. Only the parent owns the Catch2 reporters.
+		if (NULL != __llvm_profile_write_file && 0 != __llvm_profile_write_file() )
+		{
+			_exit(EXIT_FAILURE);
+		}
+		_exit(2 == s_topologyAssertions && 1 == s_topologyBreakpoint ? EXIT_SUCCESS : EXIT_FAILURE);
+	}
+
+	int status = 0;
+	REQUIRE(child == waitpid(child, &status, 0) );
+	CAPTURE(status);
+	REQUIRE(WIFEXITED(status) );
+	REQUIRE(EXIT_SUCCESS == WEXITSTATUS(status) );
+}
+#endif
 
 TEMPLATE_TEST_CASE("topologyConvert: truncation", "", uint16_t, uint32_t)
 {

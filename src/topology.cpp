@@ -81,7 +81,9 @@ namespace bgfx
 			if (i0 > i1) { bx::swap(i0, i1); }
 			if (i1 > i2) { bx::swap(i1, i2); }
 			if (i0 > i1) { bx::swap(i0, i1); }
-			BX_ASSERT(i0 < i1 && i1 < i2, "");
+
+			[[maybe_unused]] const bool distinct = i0 < i1 && i1 < i2;
+			BX_ASSERT(distinct, "Triangle has repeated indices.");
 
 			dst[1] = i0; dst[0] = i1;
 			dst[3] = i1; dst[2] = i2;
@@ -158,7 +160,7 @@ namespace bgfx
 
 		for (uint32_t ii = 0, num = _numIndices-2; ii < num && dst < end; ++ii)
 		{
-			IndexT i0 = _indices[ii+0];
+			IndexT i0 = _indices[ii];
 			IndexT i1 = _indices[ii+1];
 			IndexT i2 = _indices[ii+2];
 			if (i0 != i1
@@ -274,7 +276,7 @@ namespace bgfx
 
 	inline float favg3(float _a, float _b, float _c)
 	{
-		return (_a + _b + _c) * 1.0f/3.0f;
+		return (_a + _b + _c)/3.0f;
 	}
 
 	const bx::Vec3 vertexPos(const void* _vertices, uint32_t _stride, uint32_t _index)
@@ -367,7 +369,7 @@ namespace bgfx
 		for (uint32_t ii = 0; ii < _num; ++ii)
 		{
 			uint32_t face = _values[ii]*3;
-			const IndexT idx0 = _indices[face+0];
+			const IndexT idx0 = _indices[face];
 			const IndexT idx1 = _indices[face+1];
 			const IndexT idx2 = _indices[face+2];
 
@@ -399,8 +401,8 @@ namespace bgfx
 		uint32_t  num  = bx::min(_numIndices*indexSize, _dstSize)/(indexSize*3);
 		uint32_t* temp = (uint32_t*)bx::allocPtr(_allocator, sizeof(uint32_t)*num*4);
 
-		uint32_t* keys       = &temp[num*0];
-		uint32_t* values     = &temp[num*1];
+		uint32_t* keys       = temp;
+		uint32_t* values     = &temp[num];
 		uint32_t* tempKeys   = &temp[num*2];
 		uint32_t* tempValues = &temp[num*3];
 
