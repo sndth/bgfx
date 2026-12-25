@@ -3143,6 +3143,7 @@ namespace bgfx { namespace gl
 					;
 
 				m_timerQuerySupport &= true
+					&& BX_ENABLED(BGFX_CONFIG_GL_TIMER_QUERY)
 					&& NULL != glQueryCounter
 					&& NULL != glGetQueryObjectiv
 					&& NULL != glGetQueryObjectui64v
