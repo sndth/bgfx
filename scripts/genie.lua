@@ -36,6 +36,11 @@ newoption {
 }
 
 newoption {
+	trigger = "with-fuzz-tests",
+	description = "Enable building libFuzzer targets with Clang on Linux.",
+}
+
+newoption {
 	trigger = "with-tests",
 	description = "Enable building unit tests.",
 }
@@ -527,7 +532,7 @@ BGFX_CONFIG = userdefines()
 
 bgfxProject("", "StaticLib", BGFX_CONFIG)
 
-if _OPTIONS["with-tests"] or _OPTIONS["with-property-tests"] then
+if _OPTIONS["with-tests"] or _OPTIONS["with-property-tests"] or _OPTIONS["with-fuzz-tests"] then
 	group "tests"
 	dofile "tests.lua"
 end

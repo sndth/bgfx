@@ -47,3 +47,32 @@ if _OPTIONS["with-property-tests"] then
 	defines { "CATCH_AMALGAMATED_CUSTOM_MAIN" }
 	files { path.join(BGFX_DIR, "tests/properties/*.h") }
 end
+
+if _OPTIONS["with-fuzz-tests"] then
+	if _OPTIONS["gcc"] ~= "linux-clang" or _ACTION ~= "gmake" then
+		error("--with-fuzz-tests requires --gcc=linux-clang gmake.")
+	end
+
+	project "bgfx-vertexlayout-fuzzer"
+	uuid (os.uuid("bgfx-vertexlayout-fuzzer") )
+	kind "ConsoleApp"
+
+	includedirs {
+		path.join(BGFX_DIR, "include"),
+		path.join(BGFX_DIR, "src"),
+	}
+
+	files {
+		path.join(BGFX_DIR, "src/vertexlayout.cpp"),
+		path.join(BGFX_DIR, "tests/fuzz/vertexlayout.cpp"),
+	}
+
+	using_bx()
+	buildoptions {
+		"-fsanitize=fuzzer-no-link,address,undefined",
+		"-fno-sanitize-recover=all",
+		"-fno-omit-frame-pointer",
+	}
+	linkoptions { "-fsanitize=fuzzer,address,undefined" }
+	links { "pthread" }
+end
