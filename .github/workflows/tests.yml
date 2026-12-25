@@ -103,8 +103,10 @@ jobs:
       - name: Build with ASan and UBSan
         if: matrix.job == 'sanitizers'
         run: |
-          ../bx/tools/bin/linux/genie --with-tests --with-property-tests --gcc=linux-clang gmake
-          make -R -j2 -C "$PROJECTS" config=debug64 CXX=clang++-18 bgfx-test bgfx-properties \
+          ../bx/tools/bin/linux/genie --with-tests --with-property-tests --with-fuzz-tests \
+            --gcc=linux-clang gmake
+          make -R -j2 -C "$PROJECTS" config=debug64 CXX=clang++-18 \
+            bgfx-test bgfx-properties bgfx-vertexlayout-fuzzer \
             CXXFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all \
               -fno-omit-frame-pointer" \
             LDFLAGS="-fsanitize=address,undefined"
@@ -116,6 +118,12 @@ jobs:
           echo "Property inputs: --seed $SEED --iterations 1024"
           "$PROPERTIES" --seed "$SEED" --iterations 1024 \
             --reporter console --reporter xml::out=properties.xml
+
+      - name: Fuzz VertexLayout serialization
+        if: matrix.job == 'sanitizers'
+        run: |
+          ".build/${{ matrix.bin }}/bin/bgfx-vertexlayout-fuzzer${{ matrix.suffix }}" \
+            -seed="$SEED" -runs=20000 -max_len=64
 
       - name: Check seed range boundaries
         if: matrix.job == 'gcc'
